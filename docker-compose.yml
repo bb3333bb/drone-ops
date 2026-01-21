@@ -1,0 +1,21 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: droneops-mongo
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: droneops
+    volumes:
+      - mongo_data:/data/db
+
+  nats:
+    image: nats:2.10
+    container_name: droneops-nats
+    command: [ "-js", "-m", "8222" ]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+
+volumes:
+  mongo_data:

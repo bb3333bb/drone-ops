@@ -1,0 +1,186 @@
+package asset
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"drone-ops/internal/common/httpx"
+	ad "drone-ops/internal/domain/asset"
+
+	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo"
+)
+
+type createAssetReq struct {
+	SiteID string    `json:"site_id"`
+	Type   ad.Type   `json:"type"`
+	Name   string    `json:"name"`
+	Serial string    `json:"serial"`
+	Status ad.Status `json:"status,omitempty"`
+	Tags   []string  `json:"tags,omitempty"`
+
+	Location any                   `json:"location,omitempty"` // station
+	Station  *ad.StationSpec       `json:"station,omitempty"`
+	Drone    *ad.DroneCapabilities `json:"drone,omitempty"`
+}
+
+type assetResp struct {
+	ID     string    `json:"id"`
+	SiteID string    `json:"site_id"`
+	Type   ad.Type   `json:"type"`
+	Name   string    `json:"name"`
+	Serial string    `json:"serial"`
+	Status ad.Status `json:"status"`
+	Tags   []string  `json:"tags,omitempty"`
+
+	LastSeenAt *time.Time `json:"last_seen_at,omitempty"`
+
+	Location any                   `json:"location,omitempty"`
+	Station  *ad.StationSpec       `json:"station,omitempty"`
+	Drone    *ad.DroneCapabilities `json:"drone,omitempty"`
+
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func toAssetResp(a ad.Asset) assetResp {
+	var last *time.Time
+	if !a.LastSeenAt.IsZero() {
+		t := a.LastSeenAt
+		last = &t
+	}
+	return assetResp{
+		ID:     a.ID.Hex(),
+		SiteID: a.SiteID,
+		Type:   a.Type,
+		Name:   a.Name,
+		Serial: a.Serial,
+		Status: a.Status,
+		Tags:   a.Tags,
+
+		LastSeenAt: last,
+
+		Location: a.Location,
+		Station:  a.Station,
+		Drone:    a.Drone,
+
+		CreatedAt: a.CreatedAt,
+		UpdatedAt: a.UpdatedAt,
+	}
+}
+
+func (h *Handler) CreateAsset(w http.ResponseWriter, r *http.Request) {
+	var req createAssetReq
+	if err := httpx.DecodeJSON(r, &req); err != nil {
+		httpx.Fail(w, 400, "invalid json: "+err.Error())
+		return
+	}
+
+	created, err := h.svc.CreateAsset(r.Context(), ad.Asset{
+		SiteID:   req.SiteID,
+		Type:     req.Type,
+		Name:     req.Name,
+		Serial:   req.Serial,
+		Status:   req.Status,
+		Tags:     req.Tags,
+		Location: req.Location,
+		Station:  req.Station,
+		Drone:    req.Drone,
+	})
+	if err != nil {
+		httpx.Fail(w, 400, err.Error())
+		return
+	}
+
+	httpx.JSON(w, 201, toAssetResp(created))
+}
+
+func (h *Handler) ListAssets(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	siteID := q.Get("site_id")
+	typ := q.Get("type")      // drone|station
+	status := q.Get("status") // active|inactive|repair
+	limit := 100
+	if s := q.Get("limit"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil {
+			limit = n
+		}
+	}
+
+	items, err := h.svc.ListAssets(r.Context(), siteID, typ, status, limit)
+	if err != nil {
+		httpx.Fail(w, 500, err.Error())
+		return
+	}
+
+	out := make([]assetResp, 0, len(items))
+	for _, it := range items {
+		out = append(out, toAssetResp(it))
+	}
+	httpx.JSON(w, 200, map[string]any{"items": out})
+}
+
+func (h *Handler) GetAsset(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	oid, err := primitive.ObjectIDFromHex(idStr)
+	if err != nil {
+		httpx.Fail(w, 400, "invalid id")
+		return
+	}
+
+	a, err := h.svc.GetAsset(r.Context(), oid)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			httpx.Fail(w, 404, "not found")
+			return
+		}
+		httpx.Fail(w, 500, err.Error())
+		return
+	}
+
+	httpx.JSON(w, 200, toAssetResp(*a))
+}
+
+func (h *Handler) UpdateAsset(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	oid, err := primitive.ObjectIDFromHex(idStr)
+	if err != nil {
+		httpx.Fail(w, 400, "invalid id")
+		return
+	}
+
+	var upd AssetUpdate
+	if err := httpx.DecodeJSON(r, &upd); err != nil {
+		httpx.Fail(w, 400, "invalid json: "+err.Error())
+		return
+	}
+
+	a, err := h.svc.UpdateAsset(r.Context(), oid, upd)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			httpx.Fail(w, 404, "not found")
+			return
+		}
+		httpx.Fail(w, 500, err.Error())
+		return
+	}
+
+	httpx.JSON(w, 200, toAssetResp(*a))
+}
+
+func (h *Handler) DeleteAsset(w http.ResponseWriter, r *http.Request) {
+	idStr := r.PathValue("id")
+	oid, err := primitive.ObjectIDFromHex(idStr)
+	if err != nil {
+		httpx.Fail(w, 400, "invalid id")
+		return
+	}
+
+	if err := h.svc.DeleteAsset(r.Context(), oid); err != nil {
+		httpx.Fail(w, 500, err.Error())
+		return
+	}
+	w.WriteHeader(204)
+}
