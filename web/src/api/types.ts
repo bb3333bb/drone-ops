@@ -59,3 +59,18 @@ export type Rule = {
 };
 
 export type ListResp<T> = { items: T[] };
+
+export type FlightTrack = {
+  type: string;
+  coordinates: number[][];
+};
+
+export type Flight = {
+  id: string;
+  site_id: string;
+  asset_id: string;
+  started_at: string;
+  ended_at?: string;
+  last_seen_at: string;
+  track: FlightTrack;
+};

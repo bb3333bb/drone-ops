@@ -14,6 +14,7 @@ ASSET_ADDR   ?= :8081
 PLANNING_ADDR?= :8082
 MISSION_ADDR ?= :8083
 ALERT_ADDR   ?= :8084
+TELEMETRY_ADDR ?= :8085
 
 # ---- Go ----
 GO ?= go
@@ -34,6 +35,7 @@ help:
 	@echo "  make run-planning  - run planning-service on $(PLANNING_ADDR)"
 	@echo "  make run-mission   - run mission-service on $(MISSION_ADDR)"
 	@echo "  make run-alert     - run alert-service on $(ALERT_ADDR)"
+	@echo "  make run-telemetry - run telemetry-service on $(TELEMETRY_ADDR)"
 	@echo "  make run-mock      - run mock-adapter (NATS)"
 	@echo "  make run-web       - run React dev server"
 	@echo "  make dev-services  - run 4 Go services in parallel (needs -j)"
@@ -103,6 +105,13 @@ run-alert:
 	NATS_URL="$(NATS_URL)" \
 	$(GO) run ./cmd/alert-service
 
+run-telemetry:
+	HTTP_ADDR="$(TELEMETRY_ADDR)" \
+	MONGO_URI="$(MONGO_URI)" \
+	MONGO_DB="$(MONGO_DB)" \
+	NATS_URL="$(NATS_URL)" \
+	$(GO) run ./cmd/telemetry-service
+
 run-mock:
 	NATS_URL="$(NATS_URL)" \
 	$(GO) run ./cmd/mock-adapter
@@ -140,6 +149,7 @@ dev: up
 	@$(MAKE) run-planning
 	@$(MAKE) run-mission
 	@$(MAKE) run-alert
+	@$(MAKE) run-telemetry
 	@$(MAKE) run-mock
 
 # Quick health check (optional)
@@ -149,3 +159,4 @@ health:
 	@echo "planning: http://localhost$(PLANNING_ADDR)/healthz"
 	@echo "mission : http://localhost$(MISSION_ADDR)/healthz"
 	@echo "alert   : http://localhost$(ALERT_ADDR)/healthz"
+	@echo "telemetry: http://localhost$(TELEMETRY_ADDR)/healthz"

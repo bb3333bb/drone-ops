@@ -32,3 +32,14 @@ type InspectionTaskOverdue struct {
 	RuleID string    `json:"rule_id"`
 	DueAt  time.Time `json:"due_at"`
 }
+
+type AlertRaised struct {
+	SiteID     string    `json:"site_id"`
+	Type       string    `json:"type"`     // e.g. GEOFENCE_BREACH
+	Severity   string    `json:"severity"` // low/medium/high
+	EntityType string    `json:"entity_type,omitempty"` // asset/mission/task/zone
+	EntityID   string    `json:"entity_id,omitempty"`
+	ZoneID     string    `json:"zone_id,omitempty"`
+	Message    string    `json:"message"`
+	CreatedAt  time.Time `json:"created_at"`
+}
