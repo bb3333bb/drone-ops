@@ -8,12 +8,13 @@ import (
 	"time"
 
 	"drone-ops/internal/common/httpx"
+	domain "drone-ops/internal/domain/telemetry"
 	"drone-ops/internal/events"
 )
 
 type Service interface {
 	IngestTelemetry(r IngestRequest) (IngestResult, error)
-	ListFlights(ctx context.Context, siteID, assetID string, limit int) ([]Flight, error)
+	ListFlights(ctx context.Context, siteID, assetID string, limit int) ([]domain.Flight, error)
 }
 
 type Handler struct {

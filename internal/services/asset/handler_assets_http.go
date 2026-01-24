@@ -184,3 +184,76 @@ func (h *Handler) DeleteAsset(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(204)
 }
+
+type assetHealthResp struct {
+	assetResp
+	Online             bool    `json:"online"`
+	LastSeenAgoSeconds float64 `json:"last_seen_ago_seconds"`
+}
+
+func (h *Handler) GetAssetsHealth(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	siteID := q.Get("site_id")
+	typ := q.Get("type")
+	limit := 100
+	if s := q.Get("limit"); s != "" {
+		if n, err := strconv.Atoi(s); err == nil {
+			limit = n
+		}
+	}
+
+	threshold := 180.0 // default 3 minutes
+	if s := q.Get("threshold_seconds"); s != "" {
+		if v, err := strconv.ParseFloat(s, 64); err == nil {
+			threshold = v
+		}
+	}
+
+	// Reuse ListAssets logic from service
+	// We don't filter by status or site_id strictly here unless requested,
+	// but the requirement says "add endpoint: GET /assets/health?site_id=...&type=drone&limit=..."
+	// so we pass them through.
+	items, err := h.svc.ListAssets(r.Context(), siteID, typ, "", limit)
+	if err != nil {
+		httpx.Fail(w, 500, err.Error())
+		return
+	}
+
+	now := time.Now().UTC()
+	out := make([]assetHealthResp, 0, len(items))
+
+	for _, it := range items {
+		base := toAssetResp(it)
+		online := false
+		lastSeenAgo := 0.0
+
+		if !it.LastSeenAt.IsZero() {
+			diff := now.Sub(it.LastSeenAt).Seconds()
+			lastSeenAgo = diff
+			if diff <= threshold {
+				online = true
+			}
+		} else {
+			// Never seen -> offline.
+			// lastSeenAgo logic: if never seen, maybe -1 or 0?
+			// Requirement says "last_seen_ago_seconds (number)".
+			// If missing, arguably it's efficient to just say 0 or omit, but struct value is number.
+			// Let's leave it as 0.0 (or we could use pointer).
+			// But usually "Never" is handled by the UI if last_seen_ats is null.
+			// Let's just keep lastSeenAgo = 0.0 if never seen, or maybe a large number?
+			// Actually, if LastSeenAt is niL (well, it's a struct in domain, but pointer in resp),
+			// the domain `it.LastSeenAt` is `time.Time`. Zero value means never seen.
+			// Logic: OFFLINE if last_seen_at is missing (Zero).
+			lastSeenAgo = -1 // Indication of "never" or just rely on LastSeenAt being null in base?
+			// Let's stick to positive number if valid.
+		}
+
+		out = append(out, assetHealthResp{
+			assetResp:          base,
+			Online:             online,
+			LastSeenAgoSeconds: lastSeenAgo,
+		})
+	}
+
+	httpx.JSON(w, 200, map[string]any{"items": out})
+}

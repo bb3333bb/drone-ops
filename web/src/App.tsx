@@ -8,6 +8,7 @@ import CreateZonePage from "./pages/CreateZonePage";
 import CreateRulePage from "./pages/CreateRulePage";
 
 import FlightsPage from "./pages/FlightsPage";
+import AssetsPage from "./pages/AssetsPage";
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/missions" element={<MissionsPage />} />
         <Route path="/flights" element={<FlightsPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/assets" element={<AssetsPage />} />
       </Routes>
     </div>
   );

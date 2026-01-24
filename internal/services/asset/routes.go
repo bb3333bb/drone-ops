@@ -18,4 +18,5 @@ func RegisterRoutes(mux *http.ServeMux, h *Handler) {
 	mux.HandleFunc("GET /assets/{id}", h.GetAsset)
 	mux.HandleFunc("PUT /assets/{id}", h.UpdateAsset)
 	mux.HandleFunc("DELETE /assets/{id}", h.DeleteAsset)
+	mux.HandleFunc("GET /assets/health", h.GetAssetsHealth)
 }

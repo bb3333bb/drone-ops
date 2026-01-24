@@ -22,6 +22,7 @@ var (
 type Service struct {
 	missions MissionRepo
 	tasks    TaskAssignRepo
+	flights  *mongo.Collection
 	nc       *nats.Conn
 }
 
@@ -29,6 +30,7 @@ func NewService(db *mongo.Database, nc *nats.Conn) *Service {
 	return &Service{
 		missions: NewMongoMissionRepo(db),
 		tasks:    NewMongoTaskAssignRepo(db),
+		flights:  db.Collection("flights"),
 		nc:       nc,
 	}
 }

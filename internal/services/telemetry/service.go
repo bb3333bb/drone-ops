@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	domain "drone-ops/internal/domain/telemetry"
 	"drone-ops/internal/events"
 
 	"github.com/nats-io/nats.go"
@@ -125,6 +126,6 @@ func (s *service) publish(subject string, v any) error {
 	}
 	return s.nc.Publish(subject, b)
 }
-func (s *service) ListFlights(ctx context.Context, siteID, assetID string, limit int) ([]Flight, error) {
+func (s *service) ListFlights(ctx context.Context, siteID, assetID string, limit int) ([]domain.Flight, error) {
 	return s.repos.GetFlights(ctx, siteID, assetID, limit)
 }

@@ -86,6 +86,7 @@ export default function MissionsPage() {
                         <th>Status</th>
                         <th>Asset</th>
                         <th>Tasks</th>
+                        <th>Execution</th>
                         <th>Actions</th>
                         <th>ID</th>
                     </tr>
@@ -97,6 +98,19 @@ export default function MissionsPage() {
                             <td>{m.status}</td>
                             <td>{m.asset_id || "-"}</td>
                             <td>{m.task_ids.length}</td>
+                            <td>
+                                {m.flight_id ? (
+                                    <div style={{ fontSize: 12 }}>
+                                        <div>FID: {m.flight_id.substring(0, 8)}...</div>
+                                        {m.actual_started_at && <div>Start: {new Date(m.actual_started_at).toLocaleTimeString()}</div>}
+                                        {m.execution_summary && (
+                                            <div>
+                                                {m.execution_summary.duration_seconds}s, {m.execution_summary.points_count} pts
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : "-"}
+                            </td>
                             <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                                 <button onClick={() => setMissionStatus(m.id, "dispatched")}>dispatched</button>
                                 <button onClick={() => setMissionStatus(m.id, "running")}>running</button>

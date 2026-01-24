@@ -22,6 +22,8 @@ type MissionRepo interface {
 	List(ctx context.Context, siteID, status string, from, to *time.Time, limit int) ([]mission.Mission, error)
 	UpdateStatus(ctx context.Context, id primitive.ObjectID, status mission.Status) (*mission.Mission, error)
 	UpdateStatusByHexID(ctx context.Context, idHex string, status mission.Status) (*mission.Mission, error)
+	AttachFlight(ctx context.Context, id primitive.ObjectID, flightID string, startedAt time.Time) error
+	SetExecutionSummary(ctx context.Context, id primitive.ObjectID, endedAt time.Time, summary mission.ExecutionSummary) error
 }
 
 type TaskAssignRepo interface {
@@ -146,6 +148,32 @@ func (r *mongoMissionRepo) UpdateStatus(ctx context.Context, id primitive.Object
 		return nil, err
 	}
 	return r.Get(ctx, id)
+}
+
+func (r *mongoMissionRepo) AttachFlight(ctx context.Context, id primitive.ObjectID, flightID string, startedAt time.Time) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_, err := r.coll.UpdateOne(ctx, bson.M{"_id": id}, bson.M{
+		"$set": bson.M{
+			"flight_id":         flightID,
+			"actual_started_at": startedAt,
+			"updated_at":        time.Now().UTC(),
+		},
+	})
+	return err
+}
+
+func (r *mongoMissionRepo) SetExecutionSummary(ctx context.Context, id primitive.ObjectID, endedAt time.Time, summary mission.ExecutionSummary) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_, err := r.coll.UpdateOne(ctx, bson.M{"_id": id}, bson.M{
+		"$set": bson.M{
+			"actual_ended_at":   endedAt,
+			"execution_summary": summary,
+			"updated_at":        time.Now().UTC(),
+		},
+	})
+	return err
 }
 
 func (t *mongoTaskAssignRepo) AssignTasks(ctx context.Context, taskOIDs []primitive.ObjectID, missionID string) (int64, error) {

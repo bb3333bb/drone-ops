@@ -8,6 +8,8 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	domain "drone-ops/internal/domain/telemetry"
 )
 
 type Repos struct {
@@ -98,22 +100,7 @@ func FindNoFlyZonesContainingPoint(ctx context.Context, zones *mongo.Collection,
 	return hits, nil
 }
 
-type FlightTrack struct {
-	Type        string      `bson:"type" json:"type"` // "LineString"
-	Coordinates [][]float64 `bson:"coordinates" json:"coordinates"`
-}
-
-type Flight struct {
-	ID         primitive.ObjectID `bson:"_id,omitempty" json:"id"`
-	SiteID     string             `bson:"site_id" json:"site_id"`
-	AssetID    string             `bson:"asset_id" json:"asset_id"`
-	StartedAt  time.Time          `bson:"started_at" json:"started_at"`
-	EndedAt    *time.Time         `bson:"ended_at,omitempty" json:"ended_at,omitempty"`
-	LastSeenAt time.Time          `bson:"last_seen_at" json:"last_seen_at"`
-	Track      FlightTrack        `bson:"track" json:"track"`
-}
-
-func (r Repos) GetActiveFlight(ctx context.Context, siteID, assetID string) (*Flight, error) {
+func (r Repos) GetActiveFlight(ctx context.Context, siteID, assetID string) (*domain.Flight, error) {
 	filter := bson.M{
 		"site_id":  siteID,
 		"asset_id": assetID,
@@ -121,7 +108,7 @@ func (r Repos) GetActiveFlight(ctx context.Context, siteID, assetID string) (*Fl
 	}
 	// Sort by started_at desc to get the latest one just in case
 	opts := options.FindOne().SetSort(bson.M{"started_at": -1})
-	var f Flight
+	var f domain.Flight
 	if err := r.Flights.FindOne(ctx, filter, opts).Decode(&f); err != nil {
 		if err == mongo.ErrNoDocuments {
 			return nil, nil
@@ -131,14 +118,14 @@ func (r Repos) GetActiveFlight(ctx context.Context, siteID, assetID string) (*Fl
 	return &f, nil
 }
 
-func (r Repos) CreateFlight(ctx context.Context, siteID, assetID string, start time.Time, lat, lng float64) (*Flight, error) {
-	f := Flight{
+func (r Repos) CreateFlight(ctx context.Context, siteID, assetID string, start time.Time, lat, lng float64) (*domain.Flight, error) {
+	f := domain.Flight{
 		ID:         primitive.NewObjectID(),
 		SiteID:     siteID,
 		AssetID:    assetID,
 		StartedAt:  start,
 		LastSeenAt: start,
-		Track: FlightTrack{
+		Track: domain.FlightTrack{
 			Type:        "LineString",
 			Coordinates: [][]float64{{lng, lat}},
 		},
@@ -175,7 +162,7 @@ func (r Repos) CloseFlight(ctx context.Context, flightID primitive.ObjectID, end
 	return err
 }
 
-func (r Repos) GetFlights(ctx context.Context, siteID, assetID string, limit int) ([]Flight, error) {
+func (r Repos) GetFlights(ctx context.Context, siteID, assetID string, limit int) ([]domain.Flight, error) {
 	filter := bson.M{}
 	if siteID != "" {
 		filter["site_id"] = siteID
@@ -192,7 +179,7 @@ func (r Repos) GetFlights(ctx context.Context, siteID, assetID string, limit int
 		return nil, err
 	}
 	defer cur.Close(ctx)
-	flights := make([]Flight, 0)
+	flights := make([]domain.Flight, 0)
 	if err := cur.All(ctx, &flights); err != nil {
 		return nil, err
 	}

@@ -29,6 +29,13 @@ export type Mission = {
   scheduled_at: string;
   created_at: string;
   updated_at: string;
+  flight_id?: string;
+  actual_started_at?: string;
+  actual_ended_at?: string;
+  execution_summary?: {
+    duration_seconds: number;
+    points_count: number;
+  };
 };
 
 export type Alert = {
@@ -69,8 +76,21 @@ export type Flight = {
   id: string;
   site_id: string;
   asset_id: string;
+  mission_id?: string;
   started_at: string;
   ended_at?: string;
   last_seen_at: string;
   track: FlightTrack;
+};
+
+export type Asset = {
+  id: string;
+  site_id: string;
+  type: string;
+  name: string;
+  serial: string;
+  status: string;
+  last_seen_at?: string;
+  online: boolean;
+  last_seen_ago_seconds: number;
 };

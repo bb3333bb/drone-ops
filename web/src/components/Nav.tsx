@@ -33,6 +33,9 @@ export default function Nav() {
             <NavLink to="/alerts" style={({ isActive }) => ({ ...linkStyle, background: isActive ? "#eee" : "transparent" })}>
                 Alerts
             </NavLink>
+            <NavLink to="/assets" style={({ isActive }) => ({ ...linkStyle, background: isActive ? "#eee" : "transparent" })}>
+                Assets
+            </NavLink>
         </div>
     );
 }
