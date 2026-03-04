@@ -23,6 +23,10 @@ GOTEST_PKGS := ./...
 # ---- Web ----
 WEB_DIR := web
 
+# ---- PID files directory ----
+PID_DIR := .pids
+LOG_DIR := .logs
+
 .PHONY: help
 help:
 	@echo "Targets:"
@@ -31,21 +35,24 @@ help:
 	@echo "  make logs          - docker compose logs -f"
 	@echo "  make deps          - go mod tidy + web npm i"
 	@echo "  make test          - go test ./..."
-	@echo "  make run-asset     - run asset-service on $(ASSET_ADDR)"
-	@echo "  make run-planning  - run planning-service on $(PLANNING_ADDR)"
-	@echo "  make run-mission   - run mission-service on $(MISSION_ADDR)"
-	@echo "  make run-alert     - run alert-service on $(ALERT_ADDR)"
-	@echo "  make run-telemetry - run telemetry-service on $(TELEMETRY_ADDR)"
-	@echo "  make run-mock      - run mock-adapter (NATS)"
+	@echo ""
+	@echo "  make start         - start all services in background (single command)"
+	@echo "  make stop          - stop all running services"
+	@echo "  make restart       - restart all services"
+	@echo "  make status        - show status of all services"
+	@echo ""
+	@echo "  make run-asset     - run asset-service on $(ASSET_ADDR) (foreground)"
+	@echo "  make run-planning  - run planning-service on $(PLANNING_ADDR) (foreground)"
+	@echo "  make run-mission   - run mission-service on $(MISSION_ADDR) (foreground)"
+	@echo "  make run-alert     - run alert-service on $(ALERT_ADDR) (foreground)"
+	@echo "  make run-telemetry - run telemetry-service on $(TELEMETRY_ADDR) (foreground)"
+	@echo "  make run-mock      - run mock-adapter (NATS) (foreground)"
 	@echo "  make run-web       - run React dev server"
-	@echo "  make dev-services  - run 4 Go services in parallel (needs -j)"
-	@echo "  make dev           - up + dev-services + run-mock (parallel; needs -j)"
 	@echo ""
 	@echo "Examples:"
-	@echo "  make up"
-	@echo "  make run-asset"
-	@echo "  make dev -j5"
-	@echo "  make run-web"
+	@echo "  make up && make start   # start infra + all services"
+	@echo "  make stop               # stop all services"
+	@echo "  make status             # check running services"
 
 # -------------------------
 # Infra
@@ -160,3 +167,100 @@ health:
 	@echo "mission : http://localhost$(MISSION_ADDR)/healthz"
 	@echo "alert   : http://localhost$(ALERT_ADDR)/healthz"
 	@echo "telemetry: http://localhost$(TELEMETRY_ADDR)/healthz"
+
+# -------------------------
+# Start/Stop All Services
+# -------------------------
+.PHONY: start stop restart status
+
+# Start all services in background
+start:
+	@mkdir -p $(PID_DIR) $(LOG_DIR)
+	@echo "Starting all services..."
+	@# Asset service
+	@HTTP_ADDR="$(ASSET_ADDR)" MONGO_URI="$(MONGO_URI)" MONGO_DB="$(MONGO_DB)" \
+		$(GO) run ./cmd/asset-service > $(LOG_DIR)/asset.log 2>&1 & echo $$! > $(PID_DIR)/asset.pid
+	@echo "  ✓ asset-service started on $(ASSET_ADDR)"
+	@# Planning service
+	@HTTP_ADDR="$(PLANNING_ADDR)" MONGO_URI="$(MONGO_URI)" MONGO_DB="$(MONGO_DB)" NATS_URL="$(NATS_URL)" TZ="$(TZ)" \
+		$(GO) run ./cmd/planning-service > $(LOG_DIR)/planning.log 2>&1 & echo $$! > $(PID_DIR)/planning.pid
+	@echo "  ✓ planning-service started on $(PLANNING_ADDR)"
+	@# Mission service
+	@HTTP_ADDR="$(MISSION_ADDR)" MONGO_URI="$(MONGO_URI)" MONGO_DB="$(MONGO_DB)" NATS_URL="$(NATS_URL)" \
+		$(GO) run ./cmd/mission-service > $(LOG_DIR)/mission.log 2>&1 & echo $$! > $(PID_DIR)/mission.pid
+	@echo "  ✓ mission-service started on $(MISSION_ADDR)"
+	@# Alert service
+	@HTTP_ADDR="$(ALERT_ADDR)" MONGO_URI="$(MONGO_URI)" MONGO_DB="$(MONGO_DB)" NATS_URL="$(NATS_URL)" \
+		$(GO) run ./cmd/alert-service > $(LOG_DIR)/alert.log 2>&1 & echo $$! > $(PID_DIR)/alert.pid
+	@echo "  ✓ alert-service started on $(ALERT_ADDR)"
+	@# Telemetry service
+	@HTTP_ADDR="$(TELEMETRY_ADDR)" MONGO_URI="$(MONGO_URI)" MONGO_DB="$(MONGO_DB)" NATS_URL="$(NATS_URL)" \
+		$(GO) run ./cmd/telemetry-service > $(LOG_DIR)/telemetry.log 2>&1 & echo $$! > $(PID_DIR)/telemetry.pid
+	@echo "  ✓ telemetry-service started on $(TELEMETRY_ADDR)"
+	@# Mock adapter
+	@NATS_URL="$(NATS_URL)" \
+		$(GO) run ./cmd/mock-adapter > $(LOG_DIR)/mock.log 2>&1 & echo $$! > $(PID_DIR)/mock.pid
+	@echo "  ✓ mock-adapter started"
+	@echo ""
+	@echo "All services started! Logs are in $(LOG_DIR)/"
+	@echo "Use 'make status' to check, 'make stop' to stop all."
+
+# Stop all services
+stop:
+	@echo "Stopping all services..."
+	@for svc in asset planning mission alert telemetry mock; do \
+		if [ -f $(PID_DIR)/$$svc.pid ]; then \
+			pid=$$(cat $(PID_DIR)/$$svc.pid); \
+			if ps -p $$pid > /dev/null 2>&1; then \
+				kill $$pid 2>/dev/null && echo "  ✓ Stopped $$svc (PID $$pid)"; \
+			else \
+				echo "  - $$svc not running (stale PID)"; \
+			fi; \
+			rm -f $(PID_DIR)/$$svc.pid; \
+		else \
+			echo "  - $$svc: no PID file"; \
+		fi; \
+	done
+	@echo "All services stopped."
+
+# Restart all services
+restart: stop
+	@sleep 1
+	@$(MAKE) start
+
+# Show status of all services
+status:
+	@echo "Service Status:"
+	@echo "---------------"
+	@for svc in asset planning mission alert telemetry mock; do \
+		if [ -f $(PID_DIR)/$$svc.pid ]; then \
+			pid=$$(cat $(PID_DIR)/$$svc.pid); \
+			if ps -p $$pid > /dev/null 2>&1; then \
+				echo "  ✓ $$svc: running (PID $$pid)"; \
+			else \
+				echo "  ✗ $$svc: stopped (stale PID $$pid)"; \
+			fi; \
+		else \
+			echo "  - $$svc: not started"; \
+		fi; \
+	done
+
+# View logs for a specific service (usage: make logs-asset, make logs-mission, etc.)
+.PHONY: logs-asset logs-planning logs-mission logs-alert logs-telemetry logs-mock
+logs-asset:
+	@tail -f $(LOG_DIR)/asset.log
+logs-planning:
+	@tail -f $(LOG_DIR)/planning.log
+logs-mission:
+	@tail -f $(LOG_DIR)/mission.log
+logs-alert:
+	@tail -f $(LOG_DIR)/alert.log
+logs-telemetry:
+	@tail -f $(LOG_DIR)/telemetry.log
+logs-mock:
+	@tail -f $(LOG_DIR)/mock.log
+
+# View all service logs
+.PHONY: logs-all
+logs-all:
+	@tail -f $(LOG_DIR)/*.log

@@ -27,6 +27,9 @@ export default function Nav() {
             <NavLink to="/missions" style={({ isActive }) => ({ ...linkStyle, background: isActive ? "#eee" : "transparent" })}>
                 Missions
             </NavLink>
+            <NavLink to="/map" style={({ isActive }) => ({ ...linkStyle, background: isActive ? "#eee" : "transparent" })}>
+                Map
+            </NavLink>
             <NavLink to="/flights" style={({ isActive }) => ({ ...linkStyle, background: isActive ? "#eee" : "transparent" })}>
                 Flights
             </NavLink>

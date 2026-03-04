@@ -109,19 +109,20 @@ func (r *mongoZoneRepo) ListZones(ctx context.Context, siteID string, kind strin
 }
 
 type ZoneUpdate struct {
-	SiteID   *string    `json:"site_id,omitempty"`
-	Name     *string    `json:"name,omitempty"`
-	Kind     *zone.Kind `json:"kind,omitempty"`
-	Geometry *any       `json:"geometry,omitempty"`
-	Priority *int       `json:"priority,omitempty"`
-	Tags     *[]string  `json:"tags,omitempty"`
+	SiteID   *string               `json:"site_id,omitempty"`
+	Name     *string               `json:"name,omitempty"`
+	Kind     *zone.Kind            `json:"kind,omitempty"`
+	Geometry *any                  `json:"geometry,omitempty"`
+	Priority *int                  `json:"priority,omitempty"`
+	Tags     *[]string             `json:"tags,omitempty"`
+	Schedule *zone.MonitorSchedule `json:"schedule,omitempty"`
 }
 
 func (r *mongoZoneRepo) UpdateZone(ctx context.Context, id primitive.ObjectID, upd ZoneUpdate) (*zone.Zone, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	set := bson.M{}
+	set := bson.M{"updated_at": time.Now().UTC()}
 	if upd.SiteID != nil {
 		set["site_id"] = *upd.SiteID
 	}
@@ -140,10 +141,8 @@ func (r *mongoZoneRepo) UpdateZone(ctx context.Context, id primitive.ObjectID, u
 	if upd.Tags != nil {
 		set["tags"] = *upd.Tags
 	}
-
-	if len(set) == 0 {
-		// no-op: return current
-		return r.GetZone(ctx, id)
+	if upd.Schedule != nil {
+		set["schedule"] = upd.Schedule
 	}
 
 	_, err := r.coll.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": set})

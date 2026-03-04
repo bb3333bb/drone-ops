@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"drone-ops/internal/common/httpx"
 	"drone-ops/internal/domain/zone"
@@ -26,33 +27,40 @@ func (h *Handler) Healthz(w http.ResponseWriter, r *http.Request) {
 }
 
 type createZoneReq struct {
-	SiteID   string    `json:"site_id"`
-	Name     string    `json:"name"`
-	Kind     zone.Kind `json:"kind"`
-	Geometry any       `json:"geometry"`
-	Priority int       `json:"priority"`
-	Tags     []string  `json:"tags,omitempty"`
+	SiteID   string                `json:"site_id"`
+	Name     string                `json:"name"`
+	Kind     zone.Kind             `json:"kind"`
+	Geometry any                   `json:"geometry"`
+	Priority int                   `json:"priority"`
+	Tags     []string              `json:"tags,omitempty"`
+	Schedule *zone.MonitorSchedule `json:"schedule,omitempty"`
 }
 
 type zoneResp struct {
-	ID       string    `json:"id"`
-	SiteID   string    `json:"site_id"`
-	Name     string    `json:"name"`
-	Kind     zone.Kind `json:"kind"`
-	Geometry any       `json:"geometry"`
-	Priority int       `json:"priority"`
-	Tags     []string  `json:"tags,omitempty"`
+	ID        string                `json:"id"`
+	SiteID    string                `json:"site_id"`
+	Name      string                `json:"name"`
+	Kind      zone.Kind             `json:"kind"`
+	Geometry  any                   `json:"geometry"`
+	Priority  int                   `json:"priority"`
+	Tags      []string              `json:"tags,omitempty"`
+	Schedule  *zone.MonitorSchedule `json:"schedule,omitempty"`
+	CreatedAt time.Time             `json:"created_at"`
+	UpdatedAt time.Time             `json:"updated_at"`
 }
 
 func toZoneResp(z zone.Zone) zoneResp {
 	return zoneResp{
-		ID:       z.ID.Hex(),
-		SiteID:   z.SiteID,
-		Name:     z.Name,
-		Kind:     z.Kind,
-		Geometry: z.Geometry,
-		Priority: z.Priority,
-		Tags:     z.Tags,
+		ID:        z.ID.Hex(),
+		SiteID:    z.SiteID,
+		Name:      z.Name,
+		Kind:      z.Kind,
+		Geometry:  z.Geometry,
+		Priority:  z.Priority,
+		Tags:      z.Tags,
+		Schedule:  z.Schedule,
+		CreatedAt: z.CreatedAt,
+		UpdatedAt: z.UpdatedAt,
 	}
 }
 
@@ -67,13 +75,17 @@ func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	now := time.Now().UTC()
 	created, err := h.svc.CreateZone(r.Context(), zone.Zone{
-		SiteID:   req.SiteID,
-		Name:     req.Name,
-		Kind:     req.Kind,
-		Geometry: req.Geometry,
-		Priority: req.Priority,
-		Tags:     req.Tags,
+		SiteID:    req.SiteID,
+		Name:      req.Name,
+		Kind:      req.Kind,
+		Geometry:  req.Geometry,
+		Priority:  req.Priority,
+		Tags:      req.Tags,
+		Schedule:  req.Schedule,
+		CreatedAt: now,
+		UpdatedAt: now,
 	})
 	if err != nil {
 		httpx.Fail(w, 400, err.Error())

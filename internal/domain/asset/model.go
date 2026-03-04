@@ -54,6 +54,8 @@ type Asset struct {
 	// Drone-only
 	Drone *DroneCapabilities `bson:"drone,omitempty" json:"drone,omitempty"`
 
+	StreamURL string `bson:"stream_url,omitempty" json:"stream_url,omitempty"`
+
 	CreatedAt time.Time `bson:"created_at" json:"created_at"`
 	UpdatedAt time.Time `bson:"updated_at" json:"updated_at"`
 }

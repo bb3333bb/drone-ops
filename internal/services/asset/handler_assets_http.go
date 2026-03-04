@@ -21,9 +21,10 @@ type createAssetReq struct {
 	Status ad.Status `json:"status,omitempty"`
 	Tags   []string  `json:"tags,omitempty"`
 
-	Location any                   `json:"location,omitempty"` // station
-	Station  *ad.StationSpec       `json:"station,omitempty"`
-	Drone    *ad.DroneCapabilities `json:"drone,omitempty"`
+	Location  any                   `json:"location,omitempty"` // station
+	Station   *ad.StationSpec       `json:"station,omitempty"`
+	Drone     *ad.DroneCapabilities `json:"drone,omitempty"`
+	StreamURL string                `json:"stream_url,omitempty"`
 }
 
 type assetResp struct {
@@ -37,12 +38,41 @@ type assetResp struct {
 
 	LastSeenAt *time.Time `json:"last_seen_at,omitempty"`
 
-	Location any                   `json:"location,omitempty"`
-	Station  *ad.StationSpec       `json:"station,omitempty"`
-	Drone    *ad.DroneCapabilities `json:"drone,omitempty"`
+	Location  any                   `json:"location,omitempty"`
+	Station   *ad.StationSpec       `json:"station,omitempty"`
+	Drone     *ad.DroneCapabilities `json:"drone,omitempty"`
+	StreamURL string                `json:"stream_url,omitempty"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// bsonToJSON converts BSON types (primitive.D, primitive.A) to
+// JSON-friendly types (map[string]any, []any) so encoding/json
+// serializes them as proper objects/arrays instead of [{Key,Value}] pairs.
+func bsonToJSON(v any) any {
+	switch x := v.(type) {
+	case primitive.D:
+		m := make(map[string]any, len(x))
+		for _, e := range x {
+			m[e.Key] = bsonToJSON(e.Value)
+		}
+		return m
+	case primitive.A:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = bsonToJSON(e)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, e := range x {
+			out[i] = bsonToJSON(e)
+		}
+		return out
+	default:
+		return v
+	}
 }
 
 func toAssetResp(a ad.Asset) assetResp {
@@ -62,9 +92,10 @@ func toAssetResp(a ad.Asset) assetResp {
 
 		LastSeenAt: last,
 
-		Location: a.Location,
-		Station:  a.Station,
-		Drone:    a.Drone,
+		Location:  bsonToJSON(a.Location),
+		Station:   a.Station,
+		Drone:     a.Drone,
+		StreamURL: a.StreamURL,
 
 		CreatedAt: a.CreatedAt,
 		UpdatedAt: a.UpdatedAt,
@@ -79,15 +110,16 @@ func (h *Handler) CreateAsset(w http.ResponseWriter, r *http.Request) {
 	}
 
 	created, err := h.svc.CreateAsset(r.Context(), ad.Asset{
-		SiteID:   req.SiteID,
-		Type:     req.Type,
-		Name:     req.Name,
-		Serial:   req.Serial,
-		Status:   req.Status,
-		Tags:     req.Tags,
-		Location: req.Location,
-		Station:  req.Station,
-		Drone:    req.Drone,
+		SiteID:    req.SiteID,
+		Type:      req.Type,
+		Name:      req.Name,
+		Serial:    req.Serial,
+		Status:    req.Status,
+		Tags:      req.Tags,
+		Location:  req.Location,
+		Station:   req.Station,
+		Drone:     req.Drone,
+		StreamURL: req.StreamURL,
 	})
 	if err != nil {
 		httpx.Fail(w, 400, err.Error())

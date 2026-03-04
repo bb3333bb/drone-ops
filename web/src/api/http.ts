@@ -23,3 +23,8 @@ export async function apiPut<T>(url: string, body?: any): Promise<T> {
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     return res.json() as Promise<T>;
 }
+
+export async function apiDelete(url: string): Promise<void> {
+    const res = await fetch(url, { method: "DELETE" });
+    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+}

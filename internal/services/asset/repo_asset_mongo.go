@@ -23,6 +23,7 @@ type AssetUpdate struct {
 	Location   *any                  `json:"location,omitempty"`
 	Drone      *ad.DroneCapabilities `json:"drone,omitempty"`
 	Station    *ad.StationSpec       `json:"station,omitempty"`
+	StreamURL  *string               `json:"stream_url,omitempty"`
 	LastSeenAt *time.Time            `json:"last_seen_at,omitempty"`
 }
 
@@ -165,6 +166,9 @@ func (r *mongoAssetRepo) Update(ctx context.Context, id primitive.ObjectID, upd 
 	}
 	if upd.Station != nil {
 		set["station"] = upd.Station
+	}
+	if upd.StreamURL != nil {
+		set["stream_url"] = *upd.StreamURL
 	}
 	if upd.LastSeenAt != nil {
 		set["last_seen_at"] = *upd.LastSeenAt
